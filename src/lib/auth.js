@@ -1,38 +1,59 @@
+
 import NextAuth from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
-import { PrismaAdapter } from "@auth/prisma-adapter";
+import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 
 function getAuthSecret() {
-  return (
+  const secret =
     process.env.NEXTAUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    "temporary-dev-secret-replace-in-cloudflare-settings"
-  );
+    process.env.AUTH_SECRET;
+
+  if (!secret) {
+    throw new Error("NEXTAUTH_SECRET is missing");
+  }
+
+  return secret;
+}
+
+function getGoogleCredentials() {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+  if (!clientId || !clientSecret) {
+    throw new Error("Google OAuth credentials are missing");
+  }
+
+  return { clientId, clientSecret };
 }
 
 export const authOptions = {
   secret: getAuthSecret(),
+
   adapter: PrismaAdapter(prisma),
+
   providers: [
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID ?? "",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
-    }),
+    GoogleProvider(getGoogleCredentials()),
   ],
+
   session: {
     strategy: "jwt",
   },
+
   callbacks: {
-    async session({ session, token, user }) {
+    async session({ session, token }) {
       if (session?.user) {
-        session.user.id = token?.sub || user?.id;
+        session.user.id = token?.sub;
       }
+
       return session;
     },
   },
+
+  debug: false,
 };
 
 const handler = NextAuth(authOptions);
 
 export default handler;
+
