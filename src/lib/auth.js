@@ -1,15 +1,18 @@
 import NextAuth from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
-import { PrismaAdapter } from "@auth/prisma-adapter"; // ou "@next-auth/prisma-adapter" selon ton projet
+import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 
-const authSecret =
-  process.env.NEXTAUTH_SECRET ||
-  process.env.AUTH_SECRET ||
-  "change-this-temporary-secret-in-cloudflare-settings";
+function getAuthSecret() {
+  return (
+    process.env.NEXTAUTH_SECRET ||
+    process.env.AUTH_SECRET ||
+    "temporary-dev-secret-replace-in-cloudflare-settings"
+  );
+}
 
 export const authOptions = {
-  secret: authSecret,
+  secret: getAuthSecret(),
   adapter: PrismaAdapter(prisma),
   providers: [
     GoogleProvider({
@@ -18,7 +21,7 @@ export const authOptions = {
     }),
   ],
   session: {
-    strategy: "jwt", // ou "database" selon ton besoin actuel
+    strategy: "jwt",
   },
   callbacks: {
     async session({ session, token, user }) {
@@ -30,5 +33,6 @@ export const authOptions = {
   },
 };
 
-export default NextAuth(authOptions);
+const handler = NextAuth(authOptions);
 
+export default handler;
