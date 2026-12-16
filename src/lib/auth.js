@@ -4,27 +4,27 @@ import GoogleProvider from "next-auth/providers/google";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 
-function getAuthSecret() {
-  const secret =
-    process.env.NEXTAUTH_SECRET ||
-    process.env.AUTH_SECRET;
+function getRequiredRuntimeEnv(name, aliases = []) {
+  const value = [name, ...aliases]
+    .map((key) => process.env[key])
+    .find(Boolean);
 
-  if (!secret) {
-    throw new Error("NEXTAUTH_SECRET is missing");
+  if (!value && process.env.NEXT_PHASE !== "phase-production-build") {
+    throw new Error(`${name} is missing from the runtime environment`);
   }
 
-  return secret;
+  return value || "";
+}
+
+function getAuthSecret() {
+  return getRequiredRuntimeEnv("NEXTAUTH_SECRET", ["AUTH_SECRET"]);
 }
 
 function getGoogleCredentials() {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-
-  if (!clientId || !clientSecret) {
-    throw new Error("Google OAuth credentials are missing");
-  }
-
-  return { clientId, clientSecret };
+  return {
+    clientId: getRequiredRuntimeEnv("GOOGLE_CLIENT_ID"),
+    clientSecret: getRequiredRuntimeEnv("GOOGLE_CLIENT_SECRET"),
+  };
 }
 
 export const authOptions = {
