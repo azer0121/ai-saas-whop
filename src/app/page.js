@@ -1,256 +1,381 @@
-// ============================================================
-// ÉTAPE 1 : dans les imports du haut du fichier, remplacez la ligne
-// "react-icons/fa" par celle-ci (ajout de FaVideo et FaComments)
-// ============================================================
-import { FaRocket, FaCompass, FaRegFolderOpen, FaPlus, FaTrash, FaExternalLinkAlt, FaImage, FaMagic, FaArrowRight, FaDownload, FaVideo, FaComments } from "react-icons/fa";
+"use client";
 
+import React, { useEffect, useState } from "react";
 
-// ============================================================
-// ÉTAPE 2 : collez ce bloc juste AU-DESSUS de
-// "export default function PlatformDashboard()"
-// ============================================================
-function TemplateIcon({ id = "", className = "" }) {
-  const key = String(id).toLowerCase();
-  if (key.includes("video")) return <FaVideo className={className} />;
-  if (key.includes("chat")) return <FaComments className={className} />;
-  if (key.includes("image")) return <FaImage className={className} />;
-  return <FaMagic className={className} />;
+type TemplateCategory = "Image" | "Video" | "Chat" | "Audio";
+
+interface BaseTemplate {
+  id: string;
+  title: string;
+  category: TemplateCategory;
+  description: string;
+  accentClass: string;
 }
 
+interface AppInstance {
+  id: string;
+  name: string;
+  templateId: string;
+  createdAt?: string;
+}
 
-// ============================================================
-// ÉTAPE 3 : dans le composant, juste après la ligne
-//   const templates = getAllTemplates();
-// ajoutez :
-// ============================================================
-const firstName = session?.user?.name?.split(" ")[0];
+interface StatsData {
+  deployedApps: number;
+  totalGenerations: number;
+  activeBalance: string;
+}
 
-const openTemplateModal = (temp) => {
-  setSelectedTemplateId(temp.id);
-  setCustomPrompt(temp.defaultConfig?.systemPrompt || "");
-  setShowModal(true);
-};
+const BASE_TEMPLATES: BaseTemplate[] = [
+  {
+    id: "ai-image-studio",
+    title: "AI IMAGE STUDIO",
+    category: "Image",
+    description:
+      "Generate high-resolution visuals, avatars, and concept art with dynamic prompt controls.",
+    accentClass: "border-violet-500/30 text-violet-300 bg-violet-500/10",
+  },
+  {
+    id: "ai-video-studio",
+    title: "AI VIDEO STUDIO",
+    category: "Video",
+    description:
+      "Produce short-form motion clips and animated scenes from text or reference images.",
+    accentClass: "border-sky-500/30 text-sky-300 bg-sky-500/10",
+  },
+  {
+    id: "ai-companion-chatbot",
+    title: "AI COMPANION CHATBOT",
+    category: "Chat",
+    description:
+      "Launch conversational assistants with custom personas, instructions, and memory settings.",
+    accentClass: "border-emerald-500/30 text-emerald-300 bg-emerald-500/10",
+  },
+  {
+    id: "audio-transcription-suite",
+    title: "AUDIO TRANSCRIPTION SUITE",
+    category: "Audio",
+    description:
+      "Transcribe voice recordings and media files into clean text with fast processing.",
+    accentClass: "border-amber-500/30 text-amber-300 bg-amber-500/10",
+  },
+];
 
+export default function HomeConsolePage() {
+  const [instances, setInstances] = useState<AppInstance[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [stats, setStats] = useState<StatsData>({
+    deployedApps: 0,
+    totalGenerations: 0,
+    activeBalance: "$ 0",
+  });
 
-// ============================================================
-// ÉTAPE 4 : remplacez TOUT le bloc  <main ...> ... </main>
-// (de "<main" jusqu'à "</main>") par ce qui suit.
-// Le modal "Launch New App" en dessous n'est pas touché.
-// ============================================================
-<main className="flex-1 max-w-7xl w-full mx-auto px-4 py-10 sm:px-6 lg:px-8 flex flex-col gap-10 overflow-y-auto scrollbar-subtle">
+  const fetchWorkspaces = async () => {
+    setLoading(true);
+    setErrorMsg(null);
 
-  {/* En-tête */}
-  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 border-b border-divider/40 pb-8">
-    <div className="space-y-2">
-      <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
-        {status === "authenticated" && firstName ? `Welcome back, ${firstName}` : "AI app builder"}
-      </h1>
-      <p className="text-sm text-secondary-text max-w-xl leading-relaxed">
-        Turn a template into your own AI app: choose the model, set the price in credits and share a link.
-      </p>
-    </div>
-    {status === "authenticated" && (
-      <button
-        onClick={() => setShowModal(true)}
-        className="bg-primary hover:bg-primary-hover text-white px-6 py-3 rounded-full text-sm font-bold transition-all shadow-lg shadow-primary/20 flex items-center gap-2 cursor-pointer active:scale-95 shrink-0"
-      >
-        <FaPlus className="text-xs" /> New app
-      </button>
-    )}
-  </div>
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-  {status === "unauthenticated" ? (
-    <div className="flex flex-col items-center text-center py-16 gap-8">
-      <div className="space-y-3 max-w-lg">
-        <h2 className="text-2xl font-black tracking-tight">Your own AI image, video and chat apps, ready in minutes</h2>
-        <p className="text-sm text-secondary-text leading-relaxed">
-          Sign in to pick a template, connect a model and publish an app with your own name and theme.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-3xl">
-        {templates.map((temp) => (
-          <div key={temp.id} className="bg-bg-card/40 border border-divider/40 rounded-xl p-4 text-left space-y-2">
-            <TemplateIcon id={temp.id} className="text-primary" />
-            <p className="text-sm font-bold">{temp.name}</p>
-            <p className="text-xs text-secondary-text leading-relaxed line-clamp-2">{temp.description}</p>
+    try {
+      const res = await fetch("/api/app-instances", {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const list: AppInstance[] = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.instances)
+          ? data.instances
+          : [];
+
+      setInstances(list);
+      setStats((prev) => ({
+        ...prev,
+        deployedApps: list.length,
+        totalGenerations:
+          typeof data?.totalGenerations === "number"
+            ? data.totalGenerations
+            : prev.totalGenerations,
+        activeBalance:
+          typeof data?.activeBalance === "string"
+            ? data.activeBalance
+            : prev.activeBalance,
+      }));
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setErrorMsg(
+          "La requête vers /api/app-instances a expiré. Vérifie la connexion à la base de données."
+        );
+      } else {
+        setErrorMsg(
+          "Impossible de charger les workspaces pour le moment. Réessaie dans quelques instants."
+        );
+      }
+    } finally {
+      clearTimeout(timeoutId);
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchWorkspaces();
+  }, []);
+
+  const handleOpenCustomModal = (templateId?: string) => {
+    window.dispatchEvent(
+      new CustomEvent("open-launch-app-modal", {
+        detail: { templateId: templateId ?? "ai-image-studio" },
+      })
+    );
+  };
+
+  return (
+    <main className="min-h-screen bg-zinc-950 text-zinc-100">
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* En-tête de la console */}
+        <header className="flex flex-col gap-4 border-b border-zinc-800/80 pb-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-violet-400">
+              AI SaaS Template
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              APP BUILDER CONSOLE
+            </h1>
+            <p className="mt-1 text-sm text-zinc-400">
+              Crée et déploie des applications IA sur mesure à partir de modèles prêts à l&apos;emploi.
+            </p>
           </div>
-        ))}
-      </div>
-      <Link
-        href="/login"
-        className="bg-primary text-white px-8 py-3 rounded-full text-sm font-bold hover:bg-primary-hover transition-all shadow-lg shadow-primary/20"
-      >
-        Sign in to get started
-      </Link>
-    </div>
-  ) : loading ? (
-    <div className="flex-1 flex items-center justify-center py-20">
-      <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-    </div>
-  ) : (
-    <div className="space-y-12">
 
-      {/* Chiffres clés : une seule bande au lieu de trois cartes identiques */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-divider/50 bg-bg-card divide-y sm:divide-y-0 sm:divide-x divide-divider/50">
-        <div className="p-5 space-y-1">
-          <p className="text-3xl font-black text-white">{appInstances.length}</p>
-          <p className="text-xs text-secondary-text font-semibold">Apps online</p>
-        </div>
-        <div className="p-5 space-y-1">
-          <p className="text-3xl font-black text-white">{creationsCount}</p>
-          <p className="text-xs text-secondary-text font-semibold">Generations completed</p>
-        </div>
-        <div className="p-5 flex items-end justify-between gap-3">
-          <div className="space-y-1">
-            <p className="text-3xl font-black text-white">$ {session?.user?.credits || "0"}</p>
-            <p className="text-xs text-secondary-text font-semibold">Credits available</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href="/gallery"
+              className="rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
+            >
+              Gallery
+            </a>
+            <button
+              type="button"
+              onClick={() => handleOpenCustomModal()}
+              className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-500"
+            >
+              + Launch New App
+            </button>
           </div>
-          <Link
-            href="/pricing"
-            className="text-xs font-bold text-primary hover:underline flex items-center gap-1.5 shrink-0"
-          >
-            <FaPlus className="text-[9px]" /> Add credits
-          </Link>
-        </div>
-      </div>
+        </header>
 
-      {/* Mes apps */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2">
-          <FaRegFolderOpen className="text-primary text-sm" />
-          <h3 className="text-base font-extrabold">Your apps</h3>
-          {appInstances.length > 0 && (
-            <span className="text-xs font-bold text-secondary-text bg-bg-card border border-divider/50 rounded-full px-2 py-0.5">
-              {appInstances.length}
-            </span>
-          )}
-        </div>
+        {/* Cartes statistiques */}
+        <section
+          aria-label="Console metrics"
+          className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3"
+        >
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              DEPLOYED APPS
+            </p>
+            <p className="mt-2 text-2xl font-bold text-white">
+              {loading ? "—" : stats.deployedApps}
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Active custom app workspaces
+            </p>
+          </div>
 
-        {appInstances.length === 0 ? (
-          <div className="border border-dashed border-divider/60 bg-bg-card/20 rounded-xl p-8 sm:p-10 space-y-8">
-            <div className="space-y-1 text-center">
-              <h4 className="text-lg font-extrabold">Launch your first app in three steps</h4>
-              <p className="text-xs text-secondary-text">Nothing to code: you can change everything later.</p>
-            </div>
-            <ol className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-left">
-              {[
-                { t: "Choose a template", d: "Image studio, video studio or chatbot." },
-                { t: "Set it up", d: "Name, model, credit cost and theme." },
-                { t: "Share the link", d: "Your users generate, you earn credits." }
-              ].map((s, i) => (
-                <li key={s.t} className="flex gap-3">
-                  <span className="shrink-0 w-7 h-7 rounded-full bg-primary/15 text-primary text-xs font-black flex items-center justify-center">{i + 1}</span>
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-bold">{s.t}</p>
-                    <p className="text-xs text-secondary-text leading-relaxed">{s.d}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="flex justify-center">
-              <button
-                onClick={() => setShowModal(true)}
-                className="bg-primary hover:bg-primary-hover text-white px-6 py-2.5 rounded-full text-sm font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer active:scale-95"
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              TOTAL GENERATIONS
+            </p>
+            <p className="mt-2 text-2xl font-bold text-white">
+              {loading ? "—" : stats.totalGenerations}
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Completed AI outputs across apps
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                ACTIVE BALANCE
+              </p>
+              <a
+                href="/pricing"
+                className="text-xs font-medium text-violet-400 hover:text-violet-300"
               >
-                <FaPlus className="text-xs" /> Create my first app
-              </button>
+                Add credits
+              </a>
             </div>
+            <p className="mt-2 text-2xl font-bold text-white">
+              {stats.activeBalance}
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Available balance for generations
+            </p>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {appInstances.map((app) => {
-              const temp = templates.find(t => t.id === app.templateId) || {};
-              return (
+        </section>
+
+        {/* Section My Deployed App Workspaces */}
+        <section aria-label="My deployed app workspaces" className="mt-10">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-bold uppercase tracking-wider text-white">
+                MY DEPLOYED APP WORKSPACES
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Gère tes instances déployées ou lance un nouvel espace de travail.
+              </p>
+            </div>
+
+            {errorMsg && (
+              <button
+                type="button"
+                onClick={fetchWorkspaces}
+                className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+              >
+                Réessayer
+              </button>
+            )}
+          </div>
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200"
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          {loading ? (
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((item) => (
+                <div
+                  key={item}
+                  className="h-32 animate-pulse rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-5"
+                />
+              ))}
+            </div>
+          ) : instances.length === 0 ? (
+            <div className="mt-4 rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 px-6 py-10 text-center">
+              <p className="text-sm font-semibold uppercase tracking-wider text-zinc-200">
+                NO ACTIVE APP INSTANCES
+              </p>
+              <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
+                Tu n&apos;as pas encore déployé d&apos;application personnalisée. Démarre avec un modèle ci-dessous ou ouvre le créateur custom.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleOpenCustomModal("ai-image-studio")}
+                  className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-500"
+                >
+                  + Launch New App
+                </button>
+                <a
+                  href="#base-templates"
+                  className="rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800"
+                >
+                  Voir les modèles
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {instances.map((app) => (
                 <div
                   key={app.id}
-                  className="bg-bg-card border border-divider/50 rounded-xl p-5 flex flex-col justify-between gap-5 hover:border-primary/40 transition-colors"
+                  className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/70 p-5"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="shrink-0 w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
-                          <TemplateIcon id={app.templateId} className="text-primary text-sm" />
-                        </span>
-                        <div className="min-w-0">
-                          <h4 className="text-sm font-extrabold truncate">{app.name}</h4>
-                          <p className="text-xs text-secondary-text truncate">{temp.name || app.templateId}</p>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => handleDeleteApp(app.id)}
-                        className="text-secondary-text hover:text-red-500 transition-colors p-1.5 shrink-0"
-                        title="Delete app"
-                        aria-label={`Delete ${app.name}`}
-                      >
-                        <FaTrash className="text-xs" />
-                      </button>
-                    </div>
-                    <Link href={`/app/${app.id}`} className="block text-xs text-primary hover:underline truncate">
-                      /app/{app.id}
-                    </Link>
+                  <div>
+                    <span className="inline-block rounded-md bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-300">
+                      {app.templateId}
+                    </span>
+                    <h3 className="mt-2 text-base font-semibold text-white">
+                      {app.name}
+                    </h3>
                   </div>
-
-                  <div className="flex flex-col gap-2 border-t border-divider/40 pt-4">
-                    <div className="flex items-center gap-2">
-                      <Link
-                        href={`/app/${app.id}`}
-                        className="flex-1 py-2 bg-primary-text dark:bg-white text-bg-page dark:text-neutral-900 rounded-lg text-center text-xs font-bold hover:opacity-90 transition-all flex items-center justify-center gap-1.5 active:scale-95"
-                      >
-                        <FaExternalLinkAlt size={10} />
-                        <span>Open workspace</span>
-                      </Link>
-                      <Link
-                        href={`/app/${app.id}/gallery`}
-                        className="flex-1 py-2 bg-bg-page text-primary rounded-lg text-center text-xs font-bold hover:bg-bg-card transition-all flex items-center justify-center gap-1.5 border border-divider active:scale-95"
-                      >
-                        <FaCompass size={11} />
-                        <span>Gallery</span>
-                      </Link>
-                    </div>
-                    <button
-                      onClick={() => handleExportApp(app.id, app.name)}
-                      className="w-full py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg text-center text-xs font-bold transition-all flex items-center justify-center gap-1.5 border border-primary/20 active:scale-95 cursor-pointer"
+                  <div className="mt-4 pt-3 border-t border-zinc-800/80 flex justify-end">
+                    <a
+                      href={`/apps/${app.id}`}
+                      className="text-xs font-semibold text-violet-400 hover:text-violet-300"
                     >
-                      <FaRocket size={10} />
-                      <span>Deploy as standalone app</span>
-                    </button>
+                      Ouvrir le workspace →
+                    </a>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          )}
+        </section>
 
-      {/* Templates : toute la carte est cliquable */}
-      <section className="space-y-4">
-        <div className="space-y-1">
-          <h3 className="text-base font-extrabold">Start from a template</h3>
-          <p className="text-xs text-secondary-text">Pick one, then adjust the name, model and price.</p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {templates.map((temp) => (
-            <button
-              key={temp.id}
-              type="button"
-              onClick={() => openTemplateModal(temp)}
-              className="group text-left bg-bg-card/40 border border-divider/40 hover:border-primary/50 hover:bg-bg-card p-5 rounded-xl flex flex-col justify-between gap-5 min-h-48 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-            >
-              <div className="space-y-3">
-                <span className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
-                  <TemplateIcon id={temp.id} className="text-primary" />
-                </span>
-                <h4 className="text-sm font-extrabold">{temp.name}</h4>
-                <p className="text-xs text-secondary-text leading-relaxed line-clamp-3">{temp.description}</p>
-              </div>
-              <span className="text-xs font-bold text-primary flex items-center gap-1.5">
-                Use this template
-                <FaArrowRight className="text-[10px] transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-    </div>
-  )}
-</main>
+        {/* Section Available Base Templates */}
+        <section
+          id="base-templates"
+          aria-label="Available base templates"
+          className="mt-12"
+        >
+          <div className="mb-4">
+            <h2 className="text-base font-bold uppercase tracking-wider text-white">
+              AVAILABLE BASE TEMPLATES
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              Choisis un modèle de départ pour créer rapidement une nouvelle app.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {BASE_TEMPLATES.map((tpl) => (
+              <article
+                key={tpl.id}
+                className="flex h-full flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/70 p-5 transition hover:border-zinc-700"
+              >
+                <div>
+                  <span
+                    className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium ${tpl.accentClass}`}
+                  >
+                    {tpl.category}
+                  </span>
+                  <h3 className="mt-3 text-sm font-bold tracking-wide text-white">
+                    {tpl.title}
+                  </h3>
+                  <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                    {tpl.description}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenCustomModal(tpl.id)}
+                  className="mt-5 w-full rounded-lg border border-zinc-700 bg-zinc-800/80 px-3 py-2 text-xs font-semibold text-white transition hover:border-violet-500/60 hover:bg-violet-600/20"
+                >
+                  Launch with template
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Pied de page */}
+        <footer className="mt-14 flex flex-col items-center justify-between gap-3 border-t border-zinc-800/80 pt-6 text-xs text-zinc-500 sm:flex-row">
+          <span>AI SaaS Template — App Builder Console</span>
+          <div className="flex items-center gap-4">
+            <a href="/pricing" className="hover:text-zinc-300">
+              Pricing
+            </a>
+            <a href="/terms" className="hover:text-zinc-300">
+              Terms of Service
+            </a>
+            <a href="/privacy" className="hover:text-zinc-300">
+              Privacy Policy
+            </a>
+          </div>
+        </footer>
+      </div>
+    </main>
+  );
+}
